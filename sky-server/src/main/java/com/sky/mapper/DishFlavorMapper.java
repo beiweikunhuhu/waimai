@@ -25,5 +25,5 @@ public interface DishFlavorMapper {
     void deleteByDishIds(List<Long> dishIds);
 
     @Select("select * from dish_flavor where dish_id=#{dishId};")
-    List<DishFlavor> getByDIshId(Long dishId);
+    List<DishFlavor> getByDishId(Long dishId);
 }
