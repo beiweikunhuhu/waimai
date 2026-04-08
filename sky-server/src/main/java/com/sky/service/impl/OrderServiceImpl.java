@@ -21,6 +21,7 @@ import com.sky.vo.OrderPaymentVO;
 import com.sky.vo.OrderStatisticsVO;
 import com.sky.vo.OrderSubmitVO;
 import com.sky.vo.OrderVO;
+import com.sky.websocket.WebSocketServer;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.BeanUtils;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -57,6 +58,9 @@ public class OrderServiceImpl implements OrderService {
 
     @Autowired
     private WeChatPayUtil weChatPayUtil;
+
+    @Autowired
+    private WebSocketServer webSocketServer;
 
     @Value("${sky.shop.address}")
     private String shopAddress;
@@ -173,19 +177,20 @@ public class OrderServiceImpl implements OrderService {
      * @param ordersPaymentDTO
      * @return
      */
+    /**
+     * 订单支付（模拟支付，直接成功）
+     */
     public OrderPaymentVO payment(OrdersPaymentDTO ordersPaymentDTO) throws Exception {
-        // 当前登录用户id
-        Long userId = BaseContext.getCurrentId();
-        User user = userMapper.getById(userId);
+        // 直接调用支付成功逻辑
+        paySuccess(ordersPaymentDTO.getOrderNumber());
 
-        // 直接模拟支付成功，不调用微信接口
+        // 返回模拟的支付参数
         OrderPaymentVO vo = new OrderPaymentVO();
         vo.setTimeStamp(String.valueOf(System.currentTimeMillis() / 1000));
         vo.setNonceStr("123456");
         vo.setSignType("MD5");
         vo.setPaySign("123456");
-        vo.setPackageStr("prepay_id=wx123456789");
-
+        vo.setPackageStr("prepay_id=wx");
         return vo;
     }
 
@@ -210,6 +215,15 @@ public class OrderServiceImpl implements OrderService {
                 .build();
 
         orderMapper.update(orders);
+
+        //通过websocket 推送消息给客户端 type OrderId content
+        Map map=new HashMap<>();
+        map.put("type",1);//1表示来单提醒 2客户催单
+        map.put("orderId",ordersDB.getId());
+        map.put("content","订单号:"+outTradeNo);
+
+        String json = JSON.toJSONString(map);
+        webSocketServer.sendToAllClient(json);
     }
 
     /**
