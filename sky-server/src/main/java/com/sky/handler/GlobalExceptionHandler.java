@@ -45,5 +45,16 @@ public class GlobalExceptionHandler {
         }
     }
 
+    /**
+     * 捕获所有其他异常
+     * @param ex
+     * @return
+     */
+    @ExceptionHandler
+    public Result exceptionHandler(Exception ex){
+        log.error("系统异常：", ex);
+        return Result.error("系统繁忙: " + ex.getMessage());
+    }
+
 
 }

@@ -14,6 +14,8 @@ import com.sky.vo.SetmealOverViewVO;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
+import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
 import java.util.HashMap;
@@ -33,23 +35,24 @@ public class WorkspaceServiceImpl implements WorkspaceService {
     private SetmealMapper setmealMapper;
 
     /**
-     * 根据时间段统计营业数据
+     * 统计所有时间的累计营业数据
      * @param begin
      * @param end
      * @return
      */
     public BusinessDataVO getBusinessData(LocalDateTime begin, LocalDateTime end) {
         /**
-         * 营业额：当日已完成订单的总金额
-         * 有效订单：当日已完成订单的数量
+         * 营业额：所有已完成订单的总金额
+         * 有效订单：所有已完成订单的数量
          * 订单完成率：有效订单数 / 总订单数
          * 平均客单价：营业额 / 有效订单数
-         * 新增用户：当日新增用户的数量
+         * 新增用户：所有用户的数量
          */
 
         Map map = new HashMap();
-        map.put("begin",begin);
-        map.put("end",end);
+        // 不限制时间范围，统计所有时间的数据
+        //map.put("begin",begin);
+        //map.put("end",end);
 
         //查询总订单数
         Integer totalOrderCount = orderMapper.countByMap(map);
@@ -65,15 +68,19 @@ public class WorkspaceServiceImpl implements WorkspaceService {
         Double unitPrice = 0.0;
 
         Double orderCompletionRate = 0.0;
-        if(totalOrderCount != 0 && validOrderCount != 0){
+        if(totalOrderCount != 0){
             //订单完成率
             orderCompletionRate = validOrderCount.doubleValue() / totalOrderCount;
-            //平均客单价
-            unitPrice = turnover / validOrderCount;
+        }
+        if(validOrderCount != 0){
+            //平均客单价，四舍五入保留2位小数
+            unitPrice = BigDecimal.valueOf(turnover / validOrderCount)
+                    .setScale(2, RoundingMode.HALF_UP)
+                    .doubleValue();
         }
 
-        //新增用户数
-        Integer newUsers = userMapper.countByMap(map);
+        //总用户数
+        Integer newUsers = userMapper.countByMap(new HashMap());
 
         return BusinessDataVO.builder()
                 .turnover(turnover)
@@ -92,7 +99,7 @@ public class WorkspaceServiceImpl implements WorkspaceService {
      */
     public OrderOverViewVO getOrderOverView() {
         Map map = new HashMap();
-        map.put("begin", LocalDateTime.now().with(LocalTime.MIN));
+        // 不限制时间范围，统计所有时间的订单
         map.put("status", Orders.TO_BE_CONFIRMED);
 
         //待接单

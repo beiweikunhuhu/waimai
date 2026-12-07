@@ -46,12 +46,32 @@ public class JwtTokenUserInterceptor implements HandlerInterceptor {
         //2、校验令牌
         try {
             log.info("jwt校验:{}", token);
-            Claims claims = JwtUtil.parseJWT(jwtProperties.getUserSecretKey(), token);
-            Long userId = Long.valueOf(claims.get(JwtClaimsConstant.USER_ID).toString());
-            log.info("当前用户id：{}", userId);
-            BaseContext.setCurrentId(userId);
-            //3、通过，放行
-            return true;
+            Claims claims;
+            try {
+                // 先尝试用用户端密钥解析
+                claims = JwtUtil.parseJWT(jwtProperties.getUserSecretKey(), token);
+            } catch (Exception e) {
+                // 如果失败，尝试用管理端密钥解析（兼容管理端测试 AI）
+                log.info("用户端密钥解析失败，尝试管理端密钥...");
+                claims = JwtUtil.parseJWT(jwtProperties.getAdminSecretKey(), token);
+            }
+            
+            Long userId = null;
+            if (claims.get(JwtClaimsConstant.USER_ID) != null) {
+                userId = Long.valueOf(claims.get(JwtClaimsConstant.USER_ID).toString());
+            } else if (claims.get(JwtClaimsConstant.EMP_ID) != null) {
+                userId = Long.valueOf(claims.get(JwtClaimsConstant.EMP_ID).toString());
+                log.info("管理端用户访问用户端接口，自动映射 ID：{}", userId);
+            }
+
+            if (userId != null) {
+                log.info("当前操作者id：{}", userId);
+                BaseContext.setCurrentId(userId);
+                return true;
+            }
+            
+            response.setStatus(401);
+            return false;
         } catch (Exception ex) {
             //4、不通过，响应401状态码
             response.setStatus(401);

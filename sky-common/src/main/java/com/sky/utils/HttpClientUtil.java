@@ -1,6 +1,7 @@
 package com.sky.utils;
 
 import com.alibaba.fastjson.JSONObject;
+import lombok.extern.slf4j.Slf4j;
 import org.apache.http.NameValuePair;
 import org.apache.http.client.config.RequestConfig;
 import org.apache.http.client.entity.UrlEncodedFormEntity;
@@ -23,6 +24,7 @@ import java.util.Map;
 /**
  * Http工具类
  */
+@Slf4j
 public class HttpClientUtil {
 
     static final  int TIMEOUT_MSEC = 5 * 1000;
@@ -101,20 +103,68 @@ public class HttpClientUtil {
                 httpPost.setEntity(entity);
             }
 
-            httpPost.setConfig(builderRequestConfig());
-
-            // 执行http请求
+            // 执行请求
             response = httpClient.execute(httpPost);
-
             resultString = EntityUtils.toString(response.getEntity(), "UTF-8");
         } catch (Exception e) {
-            throw e;
+            e.printStackTrace();
         } finally {
             try {
                 response.close();
             } catch (IOException e) {
                 e.printStackTrace();
             }
+        }
+
+        return resultString;
+    }
+
+    /**
+     * 发送POST方式请求，支持JSON格式
+     * @param url
+     * @param json
+     * @param headers
+     * @return
+     */
+    public static String doPostJson(String url, String json, Map<String, String> headers) {
+        String resultString = "";
+        // 每次请求创建独立的客户端，避免工厂关闭导致的问题
+        try (CloseableHttpClient httpClient = HttpClients.createDefault()) {
+            HttpPost httpPost = new HttpPost(url);
+
+            // 设置长超时时间 (60秒)
+            RequestConfig requestConfig = RequestConfig.custom()
+                    .setConnectTimeout(60000)
+                    .setConnectionRequestTimeout(60000)
+                    .setSocketTimeout(60000)
+                    .build();
+            httpPost.setConfig(requestConfig);
+
+            // 设置Header
+            if (headers != null) {
+                for (Map.Entry<String, String> entry : headers.entrySet()) {
+                    httpPost.addHeader(entry.getKey(), entry.getValue());
+                }
+            }
+            httpPost.addHeader("Content-Type", "application/json");
+
+            // 设置请求体
+            httpPost.setEntity(new StringEntity(json, "UTF-8"));
+
+            // 执行请求
+            try (CloseableHttpResponse response = httpClient.execute(httpPost)) {
+                int statusCode = response.getStatusLine().getStatusCode();
+                log.info("Kimi API 响应状态码: {}", statusCode);
+                if (statusCode != 200) {
+                    String errorMsg = EntityUtils.toString(response.getEntity(), "UTF-8");
+                    log.error("Kimi API 返回错误内容: {}", errorMsg);
+                    return "{\"error\": {\"message\": \"HTTP " + statusCode + ": " + errorMsg + "\"}}";
+                }
+                resultString = EntityUtils.toString(response.getEntity(), "UTF-8");
+            }
+        } catch (Exception e) {
+            System.err.println("HTTP POST JSON 异常: " + e.getMessage());
+            e.printStackTrace();
         }
 
         return resultString;

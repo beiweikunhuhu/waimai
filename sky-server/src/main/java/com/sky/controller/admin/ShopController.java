@@ -24,7 +24,7 @@ public class ShopController {
      * @param status
      * @return
      */
-    @PutMapping("/{status}")
+    @PutMapping("/status/{status}")
     @ApiOperation("设置店铺营业状态")
     public Result setStatus(@PathVariable Integer status){
         log.info("设置店铺营业状态为：{}", status==1?"营业中":"打烊中");
